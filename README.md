@@ -1,7 +1,6 @@
 # DoD Manager
 
-Lightweight Definition-of-Done checklist tool for Product Owners.
-DoD Manager is a lightweight Definition-of-Done checklist tool for Product Owners and agile teams. Instead of quality criteria scattered across wikis and forgotten in tickets, it gives you reusable checklist templates, per-story progress tracking, and a one-click "Copy to Jira" export. A single dashboard shows completion across all open items, so you always know which stories are truly done — not just coded.
+Lightweight Definition-of-Done checklist tool for Product Owners and agile teams. Instead of quality criteria scattered across wikis and forgotten in tickets, it gives you reusable checklist templates, per-story progress tracking, and a one-click "Copy to Jira" export. A single dashboard shows completion across all open items, so you always know which stories are truly done — not just coded.
 
 ## Run
 pip install -r requirements.txt
