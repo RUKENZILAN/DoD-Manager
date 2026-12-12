@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>DoD Manager</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+<div x-data="app()" x-init="init()" class="max-w-6xl mx-auto p-6 space-y-6">
+
+  <header class="flex items-center justify-between">
+    <h1 class="text-2xl font-bold">✅ DoD Manager</h1>
+    <button @click="loadAll()" class="text-sm px-3 py-1.5 rounded bg-slate-200 hover:bg-slate-300">
+      Refresh
+    </button>
+  </header>
+
+  <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div class="bg-white rounded-xl shadow p-4">
+      <div class="text-xs uppercase text-slate-500">Open checklists</div>
+      <div class="text-3xl font-bold" x-text="checklists.length"></div>
+    </div>
+    <div class="bg-white rounded-xl shadow p-4">
+      <div class="text-xs uppercase text-slate-500">Fully done</div>
+      <div class="text-3xl font-bold text-emerald-600"
+           x-text="checklists.filter(c => pct(c) === 100).length"></div>
+    </div>
+    <div class="bg-white rounded-xl shadow p-4">
+      <div class="text-xs uppercase text-slate-500">Avg completion</div>
+      <div class="text-3xl font-bold text-indigo-600" x-text="avgPct() + '%'"></div>
+    </div>
+  </section>
+
+  <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+
+    <section class="lg:col-span-2 space-y-4">
+      <div class="bg-white rounded-xl shadow p-4 space-y-3">
+        <h2 class="font-semibold">New checklist</h2>
+        <select x-model="form.template_id" class="w-full border rounded p-2 text-sm">
+          <option value="">— pick template —</option>
+          <template x-for="t in templates" :key="t.id">
+            <option :value="t.id" x-text="t.name"></option>
+          </template>
+        </select>
+        <input x-model="form.story_ref" placeholder="Story ref (e.g. PROJ-123)"
+               class="w-full border rounded p-2 text-sm" />
+        <input x-model="form.title" placeholder="Title (optional)"
+               class="w-full border rounded p-2 text-sm" />
+        <button @click="createChecklist()"
+                class="w-full bg-indigo-600 text-white rounded p-2 text-sm font-medium hover:bg-indigo-700">
+          Create
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl shadow p-4">
+        <h2 class="font-semibold mb-2">Checklists</h2>
+        <ul class="divide-y">
+          <template x-for="c in checklists" :key="c.id">
+            <li class="py-2 flex items-center justify-between cursor-pointer hover:bg-slate-50 px-2 rounded"
+                @click="select(c.id)"
+                :class="active && active.id === c.id ? 'bg-indigo-50' : ''">
+              <div>
+                <div class="font-medium text-sm" x-text="c.story_ref"></div>
+                <div class="text-xs text-slate-500" x-text="c.title || '—'"></div>
+              </div>
+              <div class="w-24">
+                <div class="h-1.5 bg-slate-200 rounded">
+                  <div class="h-1.5 rounded"
+                       :class="pct(c) === 100 ? 'bg-emerald-500' : 'bg-indigo-500'"
+                       :style="`width:${pct(c)}%`"></div>
+                </div>
+                <div class="text-[10px] text-right text-slate-500 mt-0.5" x-text="pct(c) + '%'"></div>
+              </div>
+            </li>
+          </template>
+          <li x-show="!checklists.length" class="text-sm text-slate-400 py-3">No checklists yet.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="lg:col-span-3 bg-white rounded-xl shadow p-4 min-h-[400px]">
+      <template x-if="!active">
+        <div class="h-full flex items-center justify-center text-slate-400 text-sm">
+          Select or create a checklist →
+        </div>
+      </template>
+
+      <template x-if="active">
+        <div class="space-y-4">
+          <div class="flex items-start justify-between">
+            <div>
+              <h2 class="text-lg font-bold" x-text="active.story_ref"></h2>
+              <div class="text-sm text-slate-500" x-text="active.title || '—'"></div>
+            </div>
+            <button @click="copyJira()"
+                    class="text-xs px-3 py-1.5 rounded bg-slate-200 hover:bg-slate-300">
+              Copy to Jira
+            </button>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs text-slate-500 mb-1">
+              <span>Progress</span>
+              <span x-text="activePct() + '%'"></span>
+            </div>
+            <div class="h-2 bg-slate-200 rounded">
+              <div class="h-2 rounded"
+                   :class="activePct() === 100 ? 'bg-emerald-500' : 'bg-indigo-500'"
+                   :style="`width:${activePct()}%`"></div>
+            </div>
+          </div>
+
+          <ul class="space-y-2">
+            <template x-for="it in active.items" :key="it.id">
+              <li class="flex items-start gap-3 p-2 rounded hover:bg-slate-50">
+                <input type="checkbox" :checked="it.checked"
+                       @change="toggle(it)"
+                       class="mt-1 h-4 w-4 accent-indigo-600" />
+                <div class="flex-1">
+                  <div :class="it.checked ? 'line-through text-slate-400' : ''"
+                       class="text-sm" x-text="it.text"></div>
+                  <div class="text-[11px] text-slate-500">
+                    <span class="inline-block px-1.5 py-0.5 bg-slate-100 rounded"
+                          x-text="it.category"></span>
+                    <span x-show="it.required" class="ml-1 text-rose-500">required</span>
+                  </div>
+                </div>
+              </li>
+            </template>
+          </ul>
+
+          <div x-show="activePct() === 100"
+               class="p-3 rounded bg-emerald-50 text-emerald-700 text-sm font-medium">
+            🎉 Definition of Done met — ready to accept.
+          </div>
+        </div>
+      </template>
+    </section>
+  </div>
+</div>
+
+<script>
+function app() {
+  return {
+    templates: [],
+    checklists: [],
+    active: null,
+    form: { template_id: "", story_ref: "", title: "" },
+
+    async init() { await this.loadAll(); },
+
+    async loadAll() {
+      this.templates = await (await fetch('/api/templates')).json();
+      const ids = await (await fetch('/api/checklists')).json();
+      this.checklists = await Promise.all(
+        ids.map(id => fetch(`/api/checklists/${id}`).then(r => r.json()))
+      );
+      if (this.active) {
+        const still = this.checklists.find(c => c.id === this.active.id);
+        this.active = still || null;
+      }
+    },
+
+    pct(c) {
+      if (!c.items || !c.items.length) return 0;
+      return Math.round(100 * c.items.filter(i => i.checked).length / c.items.length);
+    },
+    avgPct() {
+      if (!this.checklists.length) return 0;
+      return Math.round(this.checklists.reduce((a, c) => a + this.pct(c), 0) / this.checklists.length);
+    },
+    activePct() { return this.active ? this.pct(this.active) : 0; },
+
+    async createChecklist() {
+      if (!this.form.template_id || !this.form.story_ref) return alert("Pick template + story ref");
+      const res = await fetch('/api/checklists', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(this.form),
+      });
+      const cl = await res.json();
+      this.form = { template_id: "", story_ref: "", title: "" };
+      await this.loadAll();
+      await this.select(cl.id);
+    },
+
+    async select(id) {
+      this.active = await (await fetch(`/api/checklists/${id}`)).json();
+    },
+
+    async toggle(it) {
+      await fetch(`/api/checklist-items/${it.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ checked: !it.checked }),
+      });
+      await this.select(this.active.id);
+      await this.loadAll();
+    },
+
+    async copyJira() {
+      const { markdown } = await (await fetch(`/api/checklists/${this.active.id}/jira`)).json();
+      await navigator.clipboard.writeText(markdown);
+      alert("Copied to clipboard:\n\n" + markdown);
+    },
+  };
+}
+</script>
+</body>
+</html>
